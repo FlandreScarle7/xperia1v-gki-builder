@@ -16,6 +16,7 @@ KSU_DIR="${KSU_DIR:-${WORK_DIR}/KernelSU}"
 SUSFS_DIR="${SUSFS_DIR:-${WORK_DIR}/susfs4ksu}"
 ANYKERNEL_DIR="${ANYKERNEL_DIR:-${WORK_DIR}/AnyKernel3}"
 ENABLE_TRACERPID_PATCH="${ENABLE_TRACERPID_PATCH:-true}"
+LTO_MODE="${LTO_MODE:-thin}"
 
 export PATH="${CLANG_DIR}/bin:${PATH}"
 
@@ -103,7 +104,7 @@ mkdir -p "${OUT_DIR}"
 ABI_LIST="${OUT_DIR}/abi_symbollist.raw"
 python3 "${SCRIPT_DIR}/generate_abi_symbollist.py" "${KERNEL_DIR}" "${ABI_LIST}"
 
-echo "=== 5. Configure gki_defconfig + KSU + SUSFS + LTO Full ==="
+echo "=== 5. Configure gki_defconfig + KSU + SUSFS + LTO (${LTO_MODE}) ==="
 MAKE_ARGS=(
   -C "${KERNEL_DIR}"
   O="${OUT_DIR}"
@@ -119,10 +120,14 @@ MAKE_ARGS=(
 make "${MAKE_ARGS[@]}" gki_defconfig
 
 KCFG="${KERNEL_DIR}/scripts/config"
+if [ "${LTO_MODE}" = "full" ]; then
+  LTO_FLAGS=(--enable CONFIG_LTO_CLANG_FULL --disable CONFIG_LTO_CLANG_THIN --disable CONFIG_LTO_NONE)
+else
+  LTO_FLAGS=(--enable CONFIG_LTO_CLANG_THIN --disable CONFIG_LTO_CLANG_FULL --disable CONFIG_LTO_NONE)
+fi
+
 "${KCFG}" --file "${OUT_DIR}/.config" \
-  --enable CONFIG_LTO_CLANG_FULL \
-  --disable CONFIG_LTO_CLANG_THIN \
-  --disable CONFIG_LTO_NONE \
+  "${LTO_FLAGS[@]}" \
   --enable CONFIG_TRIM_UNUSED_KSYMS \
   --set-str CONFIG_UNUSED_KSYMS_WHITELIST "${ABI_LIST}" \
   --enable CONFIG_KSU \
