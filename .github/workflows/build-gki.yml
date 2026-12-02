@@ -127,9 +127,9 @@ jobs:
             bc bison build-essential cpio curl flex git kmod \
             libelf-dev libssl-dev lz4 python3 rsync xz-utils zip zstd
 
-      - name: Cache AOSP Clang r450784e toolchain
+      - name: Restore AOSP Clang r450784e toolchain cache
         id: cache-clang
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/clang-r450784e
           key: aosp-clang-r450784e-master-kernel-build-2022
@@ -141,6 +141,13 @@ jobs:
           curl -fSL "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/master-kernel-build-2022/clang-r450784e.tar.gz" \
             | tar -xz -C "${{ runner.temp }}/clang-r450784e"
           "${{ runner.temp }}/clang-r450784e/bin/clang" --version
+
+      - name: Save AOSP Clang r450784e toolchain cache
+        if: steps.cache-clang.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/clang-r450784e
+          key: aosp-clang-r450784e-master-kernel-build-2022
 
       - name: Clone kernel/common, susfs4ksu, KernelSU, and AnyKernel3
         run: |

@@ -1,12 +1,43 @@
 #!/usr/bin/env python3
 """Generate abi_symbollist.raw from Android GKI aarch64 symbol lists.
 
-Matches Google's official GKI build.sh behavior so CONFIG_TRIM_UNUSED_KSYMS=y
-exports the exact frozen KMI symbol set required by Sony/Qualcomm vendor modules.
+Reads the exact KMI_SYMBOL_LIST and ADDITIONAL_KMI_SYMBOL_LISTS declared in
+build.config.gki.aarch64 and extracts only valid C symbol identifiers, matching
+Google's official GKI build.sh so CONFIG_TRIM_UNUSED_KSYMS=y produces valid
+include/generated/autoksyms.h and exports all Sony/Qualcomm vendor KMI symbols.
 """
 
+import re
 import sys
 from pathlib import Path
+
+IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def parse_symbol_list_paths(common_dir: Path) -> list[Path]:
+    cfg = common_dir / "build.config.gki.aarch64"
+    text = cfg.read_text(encoding="utf-8")
+
+    rel_paths: list[str] = []
+    m = re.search(r"^KMI_SYMBOL_LIST=(\S+)", text, re.MULTILINE)
+    if m:
+        rel_paths.append(m.group(1).strip())
+
+    m2 = re.search(r'ADDITIONAL_KMI_SYMBOL_LISTS="([^"]*)"', text, re.DOTALL)
+    if m2:
+        for tok in m2.group(1).split():
+            tok = tok.strip()
+            if tok:
+                rel_paths.append(tok)
+
+    paths: list[Path] = []
+    for rel in rel_paths:
+        p = common_dir / rel
+        if p.is_file():
+            paths.append(p)
+        else:
+            print(f"WARN: Declared symbol list not found: {rel}", file=sys.stderr)
+    return paths
 
 
 def main() -> int:
@@ -19,31 +50,35 @@ def main() -> int:
 
     common_dir = Path(sys.argv[1])
     out_file = Path(sys.argv[2])
-    android_dir = common_dir / "android"
+
+    paths = parse_symbol_list_paths(common_dir)
+    if not paths:
+        print(f"ERROR: No KMI symbol lists found via build.config.gki.aarch64 in {common_dir}", file=sys.stderr)
+        return 1
 
     symbols: set[str] = set()
-    used_files: list[str] = []
+    skipped_lines = 0
 
-    for path in sorted(android_dir.glob("abi_gki_aarch64*")):
-        if not path.is_file():
-            continue
-        name = path.name
-        if name.endswith(".xml") or "protected_exports" in name or name.endswith(".stg"):
-            continue
-        used_files.append(name)
+    for path in paths:
         for raw_line in path.read_text(encoding="utf-8").splitlines():
             line = raw_line.strip()
             if not line or line.startswith("#") or line.startswith("["):
                 continue
-            symbols.add(line)
+            if IDENT_RE.match(line):
+                symbols.add(line)
+            else:
+                skipped_lines += 1
 
     if not symbols:
-        print(f"ERROR: No ABI symbols parsed from {android_dir}", file=sys.stderr)
+        print(f"ERROR: No valid ABI symbols parsed from {len(paths)} files", file=sys.stderr)
         return 1
 
     out_file.parent.mkdir(parents=True, exist_ok=True)
     out_file.write_text("\n".join(sorted(symbols)) + "\n", encoding="utf-8")
-    print(f"Generated {out_file} with {len(symbols)} symbols from {len(used_files)} files")
+    print(
+        f"Generated {out_file} with {len(symbols)} valid C symbols "
+        f"from {len(paths)} declared lists (skipped {skipped_lines} non-identifier lines)"
+    )
     return 0
 
 
