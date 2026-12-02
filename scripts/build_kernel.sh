@@ -74,10 +74,20 @@ fi
 echo "Using SUSFS patch: ${SUSFS_PATCH}"
 
 pushd "${KERNEL_DIR}" >/dev/null
-if ! patch -p1 --fuzz=3 --batch --forward < "${SUSFS_PATCH}"; then
-  echo "ERROR: Failed applying $(basename "${SUSFS_PATCH}") to kernel!"
-  find . -name '*.rej' -exec head -n 120 {} +
-  exit 1
+PATCH_RC=0
+patch -p1 --fuzz=3 --batch --forward < "${SUSFS_PATCH}" || PATCH_RC=$?
+if [ "${PATCH_RC}" -ne 0 ]; then
+  if [ -f fs/stat.c.rej ]; then
+    echo "Applying 5.15.2xx LTS fixup for fs/stat.c..."
+    python3 "${SCRIPT_DIR}/fixup_susfs_stat.py" "${KERNEL_DIR}/fs/stat.c"
+  fi
+  REMAINING_REJS="$(find . -name '*.rej')"
+  if [ -n "${REMAINING_REJS}" ]; then
+    echo "ERROR: Unresolved patch rejects after applying $(basename "${SUSFS_PATCH}"):"
+    echo "${REMAINING_REJS}"
+    find . -name '*.rej' -exec head -n 120 {} +
+    exit 1
+  fi
 fi
 popd >/dev/null
 
