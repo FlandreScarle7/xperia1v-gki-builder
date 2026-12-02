@@ -17,6 +17,7 @@ SUSFS_DIR="${SUSFS_DIR:-${WORK_DIR}/susfs4ksu}"
 ANYKERNEL_DIR="${ANYKERNEL_DIR:-${WORK_DIR}/AnyKernel3}"
 ENABLE_TRACERPID_PATCH="${ENABLE_TRACERPID_PATCH:-true}"
 LTO_MODE="${LTO_MODE:-thin}"
+KERNEL_BUILD_TIMESTAMP="${KERNEL_BUILD_TIMESTAMP:-Fri Dec 5 10:55:34 UTC 2025}"
 
 export PATH="${CLANG_DIR}/bin:${PATH}"
 
@@ -27,7 +28,11 @@ ld.lld --version | head -n 1
 KERNEL_SHA="$(git -C "${KERNEL_DIR}" rev-parse HEAD)"
 KERNEL_SHORT12="${KERNEL_SHA:0:12}"
 KERNEL_COMMIT_ISO="$(git -C "${KERNEL_DIR}" show -s --format=%cI HEAD)"
-KERNEL_COMMIT_DATE="$(TZ=UTC date -u -d "${KERNEL_COMMIT_ISO}" '+%a %b %e %T UTC %Y')"
+if [ "${KERNEL_BUILD_TIMESTAMP}" = "commit" ]; then
+  EFFECTIVE_BUILD_TIMESTAMP="$(TZ=UTC date -u -d "${KERNEL_COMMIT_ISO}" '+%a %b %e %T UTC %Y')"
+else
+  EFFECTIVE_BUILD_TIMESTAMP="${KERNEL_BUILD_TIMESTAMP}"
+fi
 KSU_SHA="$(git -C "${KSU_DIR}" rev-parse HEAD)"
 KSU_SHORT="$(git -C "${KSU_DIR}" rev-parse --short HEAD)"
 KSU_REV_COUNT="$(git -C "${KSU_DIR}" rev-list --count HEAD)"
@@ -35,7 +40,7 @@ SUSFS_SHA="$(git -C "${SUSFS_DIR}" rev-parse HEAD)"
 SUSFS_SHORT="$(git -C "${SUSFS_DIR}" rev-parse --short HEAD)"
 SUSFS_VER="$(grep -oE 'SUSFS_VERSION[[:space:]]+"[^"]+"' "${SUSFS_DIR}/kernel_patches/include/linux/susfs.h" | head -n 1 | cut -d'"' -f2 || echo 'unknown')"
 
-echo "Kernel SHA:   ${KERNEL_SHA} (${KERNEL_COMMIT_DATE})"
+echo "Kernel SHA:   ${KERNEL_SHA} (commit=${KERNEL_COMMIT_ISO}, build_ts=${EFFECTIVE_BUILD_TIMESTAMP})"
 echo "KernelSU SHA: ${KSU_SHA} (rev_count=${KSU_REV_COUNT})"
 echo "SUSFS SHA:    ${SUSFS_SHA} (version=${SUSFS_VER})"
 
@@ -114,7 +119,7 @@ MAKE_ARGS=(
   KCFLAGS=-D__ANDROID_COMMON_KERNEL__
   KBUILD_BUILD_USER=build-user
   KBUILD_BUILD_HOST=build-host
-  "KBUILD_BUILD_TIMESTAMP=${KERNEL_COMMIT_DATE}"
+  "KBUILD_BUILD_TIMESTAMP=${EFFECTIVE_BUILD_TIMESTAMP}"
 )
 
 make "${MAKE_ARGS[@]}" gki_defconfig
@@ -219,7 +224,8 @@ cat > "${DIST_DIR}/build_meta.env" << EOF
 KERNEL_RELEASE=${KERNEL_RELEASE}
 KERNEL_SHA=${KERNEL_SHA}
 KERNEL_SHORT12=${KERNEL_SHORT12}
-KERNEL_COMMIT_DATE=${KERNEL_COMMIT_DATE}
+KERNEL_COMMIT_DATE=${KERNEL_COMMIT_ISO}
+KERNEL_BUILD_TIMESTAMP=${EFFECTIVE_BUILD_TIMESTAMP}
 KSU_SHA=${KSU_SHA}
 KSU_SHORT=${KSU_SHORT}
 KSU_REV_COUNT=${KSU_REV_COUNT}

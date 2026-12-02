@@ -31,6 +31,11 @@ on:
         options:
           - thin
           - full
+      build_timestamp:
+        description: "Compile-time KBUILD_BUILD_TIMESTAMP (default aligns with stock 67.2.A.3.178 <= ro.bootimage.build.date; set 'commit' for upstream date)"
+        required: true
+        default: "Fri Dec 5 10:55:34 UTC 2025"
+        type: string
       publish_release:
         description: "Create a GitHub Release with boot.img + AnyKernel3 zip"
         required: true
@@ -193,6 +198,7 @@ jobs:
           CLANG_DIR: ${{ runner.temp }}/clang-r450784e
           ENABLE_TRACERPID_PATCH: ${{ needs.check-upstream.outputs.enable_tracerpid_patch }}
           LTO_MODE: ${{ github.event.inputs.lto_mode || 'thin' }}
+          KERNEL_BUILD_TIMESTAMP: ${{ github.event.inputs.build_timestamp || 'Fri Dec 5 10:55:34 UTC 2025' }}
         run: |
           chmod +x scripts/build_kernel.sh
           ./scripts/build_kernel.sh
