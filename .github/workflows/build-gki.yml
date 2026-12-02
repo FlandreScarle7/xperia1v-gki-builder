@@ -137,7 +137,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            bc bison build-essential cpio curl flex git kmod \
+            bc bison build-essential cpio curl dwarves flex git kmod \
             libelf-dev libssl-dev lz4 python3 rsync xz-utils zip zstd
 
       - name: Restore AOSP Clang r450784e toolchain cache
